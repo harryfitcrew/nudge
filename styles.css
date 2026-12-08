@@ -229,6 +229,8 @@ main { padding: 8px 16px 0; }
 .note-card textarea { width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); font-size: 16px; resize: vertical; }
 .rp .rp-note { color: #2b1d14; }
 
+pre.err-code { white-space: pre-wrap; word-break: break-word; font-size: 12.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 8px 0 0; user-select: text; -webkit-user-select: text; }
+
 /* ---------- sheets ---------- */
 #sheet-root .backdrop { position: fixed; inset: 0; background: rgba(20, 10, 4, .45); opacity: 0; transition: opacity .25s; z-index: 50; }
 #sheet-root .sheet {

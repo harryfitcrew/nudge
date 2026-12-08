@@ -1080,9 +1080,9 @@
     }).catch(function (e) {
       busy(btn, false);
       if (action === 'bankConnect') { S.drafts['bk-app'] = payload.appToken; S.drafts['bk-user'] = payload.userToken; saveDrafts(); }
-      if (/UrlFetchApp|external_request|permission/i.test(e.message)) {
-        ask('Nudge needs one more Google approval', { detail: 'The app admin needs to open the Nudge Google Sheet and run Nudge > Sync linked banks now, then approve the request to connect to outside services. After that, try Connect again.', ok: 'OK' });
-      } else toast(e.message, 'bad');
+      if (/UrlFetchApp|external_request/i.test(e.message)) {
+        ask('Nudge needs one more Google approval', { detail: 'The app admin needs to open the Nudge Google Sheet and run Nudge > Sync linked banks now, then approve the request to connect to outside services. After that, try Connect again.', code: e.message, ok: 'OK' });
+      } else ask('The bank link did not work', { detail: 'This is the exact message, which helps when asking for help:', code: e.message, ok: 'OK' });
     });
   }
   function moneySummaryCard(fv, uid) {
@@ -1394,6 +1394,7 @@
     opts = opts || {};
     return new Promise(function (resolve) {
       showSheet('<h2>' + esc(message) + '</h2>' + (opts.detail ? '<p class="muted">' + esc(opts.detail) + '</p>' : '') +
+        (opts.code ? '<pre class="err-code">' + esc(opts.code) + '</pre>' : '') +
         (opts.input ? '<label class="field"><span>' + esc(opts.input) + '</span><input id="ask-input" ' + (opts.text ? 'maxlength="40"' : 'inputmode="numeric" maxlength="4"') + ' autocomplete="off" value="' + esc(opts.value || '') + '"></label>' : '') +
         '<div class="sheet-actions"><button class="btn ghost" data-act="askNo">Cancel</button><button class="btn primary' + (opts.danger ? ' btn-danger' : '') + '" data-act="askYes">' + esc(opts.ok || 'OK') + '</button></div>');
       S.askResolve = resolve;
