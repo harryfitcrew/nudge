@@ -20,8 +20,19 @@
     token: store.get(P + 'token', null),
     data: store.get(P + 'data', null),
     tab: 'today', day: null, groupPeriod: 'week', insights: 'me', reportUser: null, reportMonth: null,
-    goalsYear: null, goalPick: 0, overlay: null, sync: 'ok', charts: [], pendingCharts: [], celebrated: store.get(P + 'celebrated', {})
+    goalsYear: null, goalPick: 0, overlay: null, sync: 'ok', charts: [], pendingCharts: [], celebrated: store.get(P + 'celebrated', {}),
+    drafts: {}
   };
+  // Things typed on a screen but not saved yet. Kept for this session only (never in long-term storage),
+  // so switching to another app and back, or a background refresh, does not wipe them.
+  try { S.drafts = JSON.parse(sessionStorage.getItem(P + 'drafts') || '{}') || {}; } catch (e) { S.drafts = {}; }
+  function saveDrafts() { try { sessionStorage.setItem(P + 'drafts', JSON.stringify(S.drafts)); } catch (e) { /* ignore */ } }
+  function restoreDrafts() {
+    Object.keys(S.drafts).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el.closest('#main') && el.value !== S.drafts[id]) el.value = S.drafts[id];
+    });
+  }
   var IDX = null;
 
   // ------------------------------------------------------------ demo back end (runs NudgeCore in the browser)
@@ -277,6 +288,7 @@
       (S.overlay ? '' : '<nav class="tabs">' + tabList().map(function (t) {
         return '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-act="tab" data-tab="' + t[0] + '">' + IC[t[0] === 'checkins' ? 'today' : t[0]] + '<span>' + t[1] + '</span></button>';
       }).join('') + '</nav>');
+    restoreDrafts();
     mountCharts();
   }
 
@@ -1033,6 +1045,7 @@
   function bankCard() {
     var b = D().bank;
     if (!b) {
+      if (!S.bankOpen) { try { S.bankOpen = sessionStorage.getItem(P + 'bankOpen') === '1'; } catch (e) { /* ignore */ } }
       if (!S.bankOpen) return '<button class="card nudge-card soft" data-act="bankOpen"><span class="nudge-emoji">🏦</span><span><b>Link your bank (optional)</b><small>Fill in savings and spending automatically</small></span><span class="chev">›</span></button>';
       return '<section class="card bank"><h3>🏦 Link your bank</h3>' +
         '<p class="small">Nudge uses <b>Akahu</b>, a New Zealand open banking service, to read your balances and spending every few hours. It is read only, so nothing can move your money.</p>' +
@@ -1062,8 +1075,15 @@
       D().bank = r.bank || null; saveData();
       toast(msg, 'good');
       S.bankOpen = false;
+      try { sessionStorage.removeItem(P + 'bankOpen'); } catch (e) { /* ignore */ }
       return refresh(true);
-    }).catch(function (e) { busy(btn, false); toast(e.message, 'bad'); });
+    }).catch(function (e) {
+      busy(btn, false);
+      if (action === 'bankConnect') { S.drafts['bk-app'] = payload.appToken; S.drafts['bk-user'] = payload.userToken; saveDrafts(); }
+      if (/UrlFetchApp|external_request|permission/i.test(e.message)) {
+        ask('Nudge needs one more Google approval', { detail: 'The app admin needs to open the Nudge Google Sheet and run Nudge > Sync linked banks now, then approve the request to connect to outside services. After that, try Connect again.', ok: 'OK' });
+      } else toast(e.message, 'bad');
+    });
   }
   function moneySummaryCard(fv, uid) {
     var t = today(), m = C.monthOf(t);
@@ -1398,6 +1418,7 @@
   function busy(btn, on) {
     if (!btn) return;
     if (on) { btn.dataset.label = btn.innerHTML; btn.innerHTML = 'Saving…'; btn.disabled = true; }
+    if (on) { var box = btn.closest('section, .sheet') || document; box.querySelectorAll('[id]').forEach(function (el) { delete S.drafts[el.id]; }); saveDrafts(); }
     else { btn.innerHTML = btn.dataset.label || btn.innerHTML; btn.disabled = false; }
   }
   function confetti() {
@@ -1485,8 +1506,8 @@
     },
     rockResult: function (el) { setRockResult(el.getAttribute('data-id'), el.getAttribute('data-v')); },
     moneyWeek: function (el) { S.moneyWeek = el.getAttribute('data-w'); render(); },
-    bankOpen: function () { S.bankOpen = true; render(); },
-    bankClose: function () { S.bankOpen = false; render(); },
+    bankOpen: function () { S.bankOpen = true; try { sessionStorage.setItem(P + 'bankOpen', '1'); } catch (e) { /* ignore */ } render(); },
+    bankClose: function () { S.bankOpen = false; delete S.drafts['bk-app']; delete S.drafts['bk-user']; saveDrafts(); try { sessionStorage.removeItem(P + 'bankOpen'); } catch (e) { /* ignore */ } render(); },
     bankConnect: function (el) {
       bankCall(el, 'bankConnect', { appToken: document.getElementById('bk-app').value.trim(), userToken: document.getElementById('bk-user').value.trim() }, 'Bank connected. Check which accounts to use.');
     },
@@ -1579,7 +1600,9 @@
     if (ACTIONS[act]) { ev.preventDefault(); ACTIONS[act](el); }
   });
   document.addEventListener('input', function (ev) {
-    if (ev.target.getAttribute && ev.target.getAttribute('data-input') === 'ckValue') onValueInput();
+    var t = ev.target;
+    if (t.getAttribute && t.getAttribute('data-input') === 'ckValue') onValueInput();
+    if (t.id && t.closest && t.closest('#main') && t.type !== 'checkbox' && t.type !== 'password') { S.drafts[t.id] = t.value; saveDrafts(); }
   });
   document.addEventListener('change', function (ev) {
     var k = ev.target.getAttribute && ev.target.getAttribute('data-change');
