@@ -1,7 +1,7 @@
 // Nudge service worker: keeps the app working offline.
 // It always tries the network first, so updates you push to GitHub show up straight away.
-const CACHE = 'nudge-v1';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'config.js', 'manifest.json', 'vendor/chart.umd.min.js', 'icons/icon-192.png'];
+const CACHE = 'nudge-v2';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'config.js', 'manifest.json', 'chart.umd.min.js', 'icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
